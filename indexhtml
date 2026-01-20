@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>北投士林懷舊大富翁</title>
+    
+    <!-- 引入 Tailwind CSS (樣式庫) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 引入 React 和 ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- 引入 Babel (讓瀏覽器看懂 JSX) -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- 引入 Google Fonts: Noto Sans TC -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-image: url('https://www.transparenttextures.com/patterns/cream-paper.png');
+            background-color: #f5f5f4; /* Stone-100 */
+        }
+        /* 自定義捲軸 */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #ea580c; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #c2410c; 
+        }
+        .wood-texture {
+            background-color: #d97706;
+            background-image: url("https://www.transparenttextures.com/patterns/wood-pattern.png");
+        }
+    </style>
+</head>
+<body>
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- 簡易圖示組件 (SVG Icons) ---
+        const Icon = ({ path, className }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                {path}
+            </svg>
+        );
+
+        const Icons = {
+            Dice5: (props) => <Icon {...props} path={<><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><path d="M16 8h.01"/><path d="M8 8h.01"/><path d="M8 16h.01"/><path d="M16 16h.01"/><path d="M12 12h.01"/></>} />,
+            MapPin: (props) => <Icon {...props} path={<><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></>} />,
+            Trophy: (props) => <Icon {...props} path={<><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M9 22v-2.19a8.06 8.06 0 0 1-5.608-8.91C3.89 6.22 8.64 3 12 3s8.11 3.22 8.608 7.9c.28 2.65-1.55 5.25-5.608 8.91V22"/><circle cx="12" cy="7" r="1"/></>} />,
+            History: (props) => <Icon {...props} path={<><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 12"/><path d="M3 3v9h9"/><path d="M12 7v5l4 2"/></>} />,
+            ArrowRight: (props) => <Icon {...props} path={<><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></>} />,
+            Star: (props) => <Icon {...props} path={<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>} />,
+            AlertCircle: (props) => <Icon {...props} path={<><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></>} />,
+            Volume2: (props) => <Icon {...props} path={<><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></>} />,
+            X: (props) => <Icon {...props} path={<><path d="M18 6 6 18"/><path d="m6 6 12 12"/></>} />,
+        };
+
+        // --- 遊戲資料 ---
+        const BOARD_DATA = [
+            {
+                id: 0,
+                name: "♨️ 起點：台北舊城",
+                type: "start",
+                description: "懷舊溫泉之旅開始！",
+                icon: <Icons.History className="w-8 h-8 text-white" />,
+                color: "bg-orange-600",
+                textColor: "text-white"
+            },
+            {
+                id: 1,
+                name: "新北投車站",
+                type: "question",
+                question: "新北投車站是台北市僅存的百年木造車站。請問早期這條鐵路支線主要是為了運送什麼？",
+                options: ["A. 煤礦", "B. 溫泉旅客與木材", "C. 茶葉", "D. 稻米"],
+                answer: "B",
+                points: 100,
+                color: "bg-blue-100",
+                textColor: "text-blue-900",
+                imageSrc: "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c9/Xinbeitou_Station_20190630.jpg/640px-Xinbeitou_Station_20190630.jpg",
+                explanation: "為發展溫泉觀光及運送大屯山木材而興建，是許多老台北人泡湯回憶的起點。",
+            },
+            {
+                id: 2,
+                name: "士林夜市",
+                type: "question",
+                question: "士林夜市的發展與哪一座廟宇（媽祖廟）息息相關，形成了『廟口文化』？",
+                options: ["A. 龍山寺", "B. 慈諴宮", "C. 行天宮", "D. 關渡宮"],
+                answer: "B",
+                points: 100,
+                color: "bg-red-100",
+                textColor: "text-red-900",
+                imageSrc: "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0c/Shilin_Night_Market_gate_2017.jpg/640px-Shilin_Night_Market_gate_2017.jpg",
+                explanation: "慈諴宮是士林三大古廟之一，夜市即以廟前廣場為中心向四周擴展而成。",
+            },
+            {
+                id: 3,
+                name: "✨ 機會",
+                type: "chance",
+                icon: <Icons.Star className="w-8 h-8 text-yellow-600" />,
+                color: "bg-yellow-100",
+                textColor: "text-yellow-800"
+            },
+            {
+                id: 4,
+                name: "地熱谷",
+                type: "question",
+                question: "北投地熱谷長年煙霧繚繞，早年遊客最喜歡在這裡做什麼活動（現在已禁止）？",
+                options: ["A. 游泳", "B. 煮溫泉蛋", "C. 洗衣服", "D. 釣魚"],
+                answer: "B",
+                points: 100,
+                color: "bg-orange-100",
+                textColor: "text-orange-900",
+                imageSrc: "https://upload.wikimedia.org/wikipedia/commons/thumb/6/64/Thermal_Valley_2020.jpg/640px-Thermal_Valley_2020.jpg",
+                explanation: "早期水溫極高，遊客愛來此煮蛋，後因安全及水質考量而禁止。",
+            },
+            {
+                id: 5,
+                name: "芝山巖",
+                type: "question",
+                question: "芝山巖是士林重要的文化遺址。請問這裡除了史前遺跡外，還保留了哪一種特殊的『自然地景』？",
+                options: ["A. 火山口", "B. 珊瑚礁石灰岩", "C. 沙漠地形", "D. 冰河遺跡"],
+                answer: "B",
+                points: 150,
+                color: "bg-green-100",
+                textColor: "text-green-900",
+                imageSrc: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/17/Zhishanyan_Huiji_Temple_gate.jpg/640px-Zhishanyan_Huiji_Temple_gate.jpg",
+                explanation: "芝山巖曾是史前時代的海底礁石，因此隨處可見珊瑚礁石灰岩等地質奇觀。",
+            },
+            {
+                id: 6,
+                name: "士林官邸",
+                type: "question",
+                question: "士林官邸曾是哪位歷史人物的住所，現在成為著名的生態公園與菊展舉辦地？",
+                options: ["A. 孫中山", "B. 蔣中正", "C. 林語堂", "D. 胡適"],
+                answer: "B",
+                points: 100,
+                color: "bg-pink-100",
+                textColor: "text-pink-900",
+                imageSrc: "https://upload.wikimedia.org/wikipedia/commons/thumb/2/29/Chiang_Kai-shek_Shilin_Residence_Main_Building_20181202.jpg/640px-Chiang_Kai-shek_Shilin_Residence_Main_Building_20181202.jpg",
+                explanation: "曾為蔣中正與宋美齡的住所，園內有中、西式庭園，是台北市民賞花休憩的好去處。",
+            },
+            {
+                id: 7,
+                name: "⚡ 命運",
+                type: "fate",
+                icon: <Icons.AlertCircle className="w-8 h-8 text-purple-600" />,
+                color: "bg-purple-100",
+                textColor: "text-purple-800"
+            },
+            {
+                id: 8,
+                name: "溫泉博物館",
+                type: "question",
+                question: "這棟美麗的磚紅色建築，前身是日治時期的『北投公共浴場』。請問它的建築風格混合了哪兩種特色？",
+                options: ["A. 巴洛克與閩南式", "B. 英國維多利亞與日本和風", "C. 希臘式與現代主義", "D. 哥德式與客家圓樓"],
+                answer: "B",
+                points: 150,
+                color: "bg-red-200",
+                textColor: "text-red-900",
+                imageSrc: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a4/Beitou_Hot_Spring_Museum_2018.jpg/640px-Beitou_Hot_Spring_Museum_2018.jpg",
+                explanation: "一樓為紅磚與洋風建築，二樓為日式木造休息區，是當時東亞最大的公共浴場。",
+            },
+            {
+                id: 9,
+                name: "唭哩岸",
+                type: "question",
+                question: "北投唭哩岸地區早期以生產什麼聞名，許多台北的老城牆都是用它蓋的？",
+                options: ["A. 唭哩岸石", "B. 紅磚", "C. 大理石", "D. 花崗岩"],
+                answer: "A",
+                points: 100,
+                color: "bg-stone-200",
+                textColor: "text-stone-800",
+                imageSrc: "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8f/Qilian_Stone.jpg/640px-Qilian_Stone.jpg",
+                explanation: "唭哩岸石是堅硬的砂岩，曾是台北重要的建築石材，見證了早期的打石產業。",
+            },
+            {
+                id: 10,
+                name: "陽明山花鐘",
+                type: "question",
+                question: "陽明山舊稱『草山』。請問每年春天舉辦的『陽明山花季』，主角通常是哪種花？",
+                options: ["A. 荷花", "B. 櫻花與杜鵑", "C. 菊花", "D. 油桐花"],
+                answer: "B",
+                points: 100,
+                color: "bg-pink-200",
+                textColor: "text-pink-900",
+                imageSrc: "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4e/Yangmingshan_Flower_Clock_2019.jpg/640px-Yangmingshan_Flower_Clock_2019.jpg",
+                explanation: "花季時，滿山的櫻花與杜鵑爭奇鬥豔，吸引無數遊客上山賞花。",
+            },
+            {
+                id: 11,
+                name: "✨ 機會",
+                type: "chance",
+                icon: <Icons.Star className="w-8 h-8 text-yellow-600" />,
+                color: "bg-yellow-100",
+                textColor: "text-yellow-800"
+            },
+            {
+                id: 12,
+                name: "天母",
+                type: "question",
+                question: "士林天母地區因為美軍眷舍的歷史淵源，形成了什麼樣的獨特氛圍？",
+                options: ["A. 傳統農業社會", "B. 異國風情與洋房", "C. 工業重鎮", "D. 漁村文化"],
+                answer: "B",
+                points: 100,
+                color: "bg-indigo-100",
+                textColor: "text-indigo-900",
+                imageSrc: "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e4/Tianmu_White_House.jpg/640px-Tianmu_White_House.jpg",
+                explanation: "因美軍及其眷屬居住，帶來了西式生活方式與建築，充滿異國情調。",
+            },
+            {
+                id: 13,
+                name: "關渡宮",
+                type: "question",
+                question: "關渡宮位於淡水河與基隆河匯流處。請問它主要供奉的神明是？",
+                options: ["A. 觀世音菩薩", "B. 天上聖母（媽祖）", "C. 關聖帝君", "D. 土地公"],
+                answer: "B",
+                points: 100,
+                color: "bg-red-300",
+                textColor: "text-red-900",
+                imageSrc: "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b2/Guandu_Temple_2019.jpg/640px-Guandu_Temple_2019.jpg",
+                explanation: "擁有三百年歷史，是北台灣歷史最悠久的媽祖廟，香火鼎盛。",
+            },
+            {
+                id: 14,
+                name: "北投石",
+                type: "question",
+                question: "以地名命名的稀有礦物『北投石』，全世界只有在台灣北投和哪個國家發現？",
+                options: ["A. 美國", "B. 日本（玉川溫泉）", "C. 冰島", "D. 義大利"],
+                answer: "B",
+                points: 200,
+                color: "bg-gray-300",
+                textColor: "text-gray-900",
+                imageSrc: "https://upload.wikimedia.org/wikipedia/commons/thumb/3/32/Hokutolite.jpg/640px-Hokutolite.jpg",
+                explanation: "含有放射性鐳元素的稀有礦石，是世界上唯一以台灣地名命名的礦物。",
+            },
+            {
+                id: 15,
+                name: "故宮博物院",
+                type: "question",
+                question: "故宮博物院位於士林外雙溪，其最知名的『鎮館三寶』通常指翠玉白菜、毛公鼎和什麼？",
+                options: ["A. 清明上河圖", "B. 肉形石", "C. 富春山居圖", "D. 汝窯"],
+                answer: "B",
+                points: 150,
+                color: "bg-emerald-100",
+                textColor: "text-emerald-900",
+                imageSrc: "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e1/National_Palace_Museum_Main_Building_2019.jpg/640px-National_Palace_Museum_Main_Building_2019.jpg",
+                explanation: "肉形石是一塊天然瑪瑙，經工匠巧手雕琢，外觀極像一塊東坡肉。",
+            },
+        ];
+
+        const CHANCE_CARDS = [
+            { text: "在舊書攤發現日治時期地圖！", points: 50 },
+            { text: "搭錯公車坐到陽明山去了，暫停一回。", points: 0, skipTurn: true },
+            { text: "在溫泉博物館當一日志工，獲得讚賞！", points: 80 },
+            { text: "吃了好吃的士林大香腸，精力充沛！", points: 30 }
+        ];
+
+        const FATE_CARDS = [
+            { text: "遇到午後雷陣雨，沒帶傘。", points: -20 },
+            { text: "幸運遇到老鄰居，獲得紅包！", points: 100 },
+            { text: "忘記帶錢包出門，回家拿。", points: -30 },
+            { text: "參加社區導覽，知識滿點！", points: 60 }
+        ];
+
+        // --- 音效處理 ---
+        const playAudio = (type) => {
+            try {
+                const audio = new Audio();
+                if (type === 'APPLAUSE') audio.src = 'https://assets.mixkit.co/active_storage/sfx/2006/2006.wav';
+                if (type === 'DICE') audio.src = 'https://assets.mixkit.co/active_storage/sfx/2020/2020.wav';
+                if (type === 'CLICK') audio.src = 'https://assets.mixkit.co/active_storage/sfx/2568/2568.wav';
+                audio.volume = 0.6;
+                // 用戶必須先與網頁互動後才能播放聲音，所以這裡加個 catch
+                audio.play().catch(e => console.log("等待使用者互動後播放聲音"));
+            } catch (e) {
+                console.error("Audio error", e);
+            }
+        };
+
+        function App() {
+            const [players, setPlayers] = useState([
+                { id: 0, name: "甲組", color: "bg-red-600", border: "border-red-800", position: 0, score: 0, icon: "🚩" },
+                { id: 1, name: "乙組", color: "bg-blue-600", border: "border-blue-800", position: 0, score: 0, icon: "🏳️" }
+            ]);
+            const [currentPlayerIdx, setCurrentPlayerIdx] = useState(0);
+            const [diceRolling, setDiceRolling] = useState(false);
+            const [diceValue, setDiceValue] = useState(null);
+            const [gameMessage, setGameMessage] = useState("歡迎！請甲組按鈕擲骰子");
+            const [isSpeaking, setIsSpeaking] = useState(false);
+            
+            // Modal State
+            const [modalOpen, setModalOpen] = useState(false);
+            const [modalContent, setModalContent] = useState(null);
+            const [selectedOption, setSelectedOption] = useState(null);
+            const [showResult, setShowResult] = useState(false);
+            const [showExplanation, setShowExplanation] = useState(false);
+
+            // Refs
+            const synth = useRef(null);
+            const utterance = useRef(null);
+
+            useEffect(() => {
+                if (typeof window !== 'undefined' && window.speechSynthesis) {
+                    synth.current = window.speechSynthesis;
+                    utterance.current = new SpeechSynthesisUtterance();
+                    utterance.current.lang = 'zh-TW';
+                    utterance.current.rate = 0.9;
+                    utterance.current.onstart = () => setIsSpeaking(true);
+                    utterance.current.onend = () => setIsSpeaking(false);
+                }
+                return () => {
+                    if (synth.current) synth.current.cancel();
+                };
+            }, []);
+
+            const speak = (text) => {
+                if (!synth.current || !utterance.current) return;
+                synth.current.cancel();
+                utterance.current.text = text;
+                synth.current.speak(utterance.current);
+            };
+
+            const stopSpeak = () => {
+                if (synth.current) {
+                    synth.current.cancel();
+                    setIsSpeaking(false);
+                }
+            };
+
+            const rollDice = () => {
+                if (diceRolling || modalOpen) return;
+                playAudio('DICE');
+                setDiceRolling(true);
+                setGameMessage("骰子轉動中...");
+                
+                let count = 0;
+                const interval = setInterval(() => {
+                    setDiceValue(Math.floor(Math.random() * 6) + 1);
+                    count++;
+                    if (count > 8) {
+                        clearInterval(interval);
+                        const finalValue = Math.floor(Math.random() * 6) + 1;
+                        setDiceValue(finalValue);
+                        setDiceRolling(false);
+                        movePlayer(finalValue);
+                    }
+                }, 100);
+            };
+
+            const movePlayer = (steps) => {
+                const player = players[currentPlayerIdx];
+                let newPosition = (player.position + steps) % BOARD_DATA.length;
+                
+                const newPlayers = [...players];
+                newPlayers[currentPlayerIdx].position = newPosition;
+                setPlayers(newPlayers);
+                
+                const landedSquare = BOARD_DATA[newPosition];
+                setGameMessage(`到了：${landedSquare.name}`);
+
+                setTimeout(() => {
+                    handleSquareEvent(landedSquare);
+                }, 800);
+            };
+
+            const handleSquareEvent = (square) => {
+                if (square.type === 'question') {
+                    setModalContent({ type: 'question', data: square });
+                    setModalOpen(true);
+                    speak(`${square.name}。${square.question}。選項有：${square.options.join('。')}`);
+                } else if (square.type === 'chance' || square.type === 'fate') {
+                    const cards = square.type === 'chance' ? CHANCE_CARDS : FATE_CARDS;
+                    const event = cards[Math.floor(Math.random() * cards.length)];
+                    setModalContent({ type: 'event', title: square.name, data: event });
+                    setModalOpen(true);
+                    playAudio('CLICK');
+                } else {
+                    nextTurn();
+                }
+            };
+
+            const handleAnswer = (optionIndex) => {
+                if (showResult) return;
+                stopSpeak();
+                
+                const currentQ = modalContent.data;
+                const isCorrect = currentQ.options[optionIndex].startsWith(currentQ.answer);
+                setSelectedOption(optionIndex);
+                setShowResult(true);
+
+                if (isCorrect) {
+                    playAudio('APPLAUSE');
+                    updateScore(currentQ.points);
+                } else {
+                    playAudio('CLICK');
+                }
+            };
+
+            const handleContinue = () => {
+                if (modalContent.type === 'question' && !showExplanation) {
+                    setShowExplanation(true);
+                } else {
+                    handleConfirm();
+                }
+            };
+
+            const handleConfirm = () => {
+                if (modalContent?.type === 'event') {
+                    updateScore(modalContent.data.points);
+                }
+                closeModal();
+                nextTurn();
+            };
+
+            const updateScore = (points) => {
+                const newPlayers = [...players];
+                newPlayers[currentPlayerIdx].score += points;
+                if(newPlayers[currentPlayerIdx].score < 0) newPlayers[currentPlayerIdx].score = 0;
+                setPlayers(newPlayers);
+            };
+
+            const closeModal = () => {
+                stopSpeak();
+                setModalOpen(false);
+                setModalContent(null);
+                setSelectedOption(null);
+                setShowResult(false);
+                setShowExplanation(false);
+            };
+
+            const nextTurn = () => {
+                const nextIdx = (currentPlayerIdx + 1) % players.length;
+                setCurrentPlayerIdx(nextIdx);
+                setDiceValue(null);
+                setGameMessage(`輪到 ${players[nextIdx].name} 擲骰子`);
+            };
+
+            return (
+                <div className="min-h-screen p-2 md:p-4 select-none relative pb-12">
+                    {/* 背景裝飾 */}
+                    <div className="fixed inset-0 z-[-1] pointer-events-none opacity-10" style={{backgroundImage: 'url(https://www.transparenttextures.com/patterns/japanese-asanoha.png)'}}></div>
+
+                    {/* 標題區 */}
+                    <header className="bg-gradient-to-r from-orange-800 to-amber-900 text-white p-4 rounded-3xl shadow-lg mb-6 text-center border-b-4 border-orange-950 relative overflow-hidden">
+                        <div className="absolute top-0 left-0 w-full h-full opacity-10 bg-[url('https://www.transparenttextures.com/patterns/wood-pattern.png')]"></div>
+                        <h1 className="text-2xl md:text-5xl font-black tracking-widest relative z-10 flex items-center justify-center gap-2 drop-shadow-md">
+                            ♨️ 北投士林・懷舊大富翁
+                        </h1>
+                        <p className="mt-2 text-orange-200 text-sm md:text-lg font-bold relative z-10">
+                            長者樂齡專用版 | 請開啟喇叭享受語音互動
+                        </p>
+                    </header>
+
+                    <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        
+                        {/* 左側資訊區 */}
+                        <div className="lg:col-span-1 space-y-4 order-2 lg:order-1">
+                            {/* 分數板 */}
+                            <div className="bg-white/90 backdrop-blur rounded-2xl p-4 shadow-xl border-4 border-orange-200">
+                                <h2 className="text-2xl font-black text-orange-900 mb-4 flex items-center gap-2 border-b-2 border-orange-100 pb-2">
+                                    <Icons.Trophy className="w-6 h-6 text-yellow-500" /> 目前戰況
+                                </h2>
+                                <div className="space-y-3">
+                                    {players.map((p, idx) => (
+                                        <div key={p.id} className={`flex justify-between items-center p-4 rounded-xl border-2 transition-all ${currentPlayerIdx === idx ? 'bg-orange-50 border-orange-500 scale-105 shadow-md ring-2 ring-orange-200' : 'bg-gray-50 border-gray-200'}`}>
+                                            <div className="flex items-center gap-3">
+                                                <div className={`w-12 h-12 ${p.color} text-white rounded-full flex items-center justify-center text-2xl shadow-sm border-2 border-white`}>
+                                                    {p.icon}
+                                                </div>
+                                                <div>
+                                                    <div className="font-bold text-xl">{p.name}</div>
+                                                    <div className="text-sm text-gray-500 truncate max-w-[120px]">📍 {BOARD_DATA[p.position].name}</div>
+                                                </div>
+                                            </div>
+                                            <div className="text-3xl font-black text-orange-800">{p.score}</div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* 控制板 */}
+                            <div className="bg-orange-50 rounded-2xl p-6 shadow-inner border-4 border-orange-200 text-center relative overflow-hidden">
+                                <div className="text-2xl font-bold text-orange-900 mb-6 h-16 flex items-center justify-center bg-white/50 rounded-lg px-2">
+                                    {gameMessage}
+                                </div>
+                                <div className="flex justify-center items-center gap-6">
+                                    <div className="w-24 h-24 bg-white rounded-2xl border-4 border-orange-900 flex items-center justify-center text-6xl font-black shadow-lg text-orange-950">
+                                        {diceValue || "?"}
+                                    </div>
+                                    <button 
+                                        onClick={rollDice}
+                                        disabled={diceRolling || modalOpen}
+                                        className={`flex-1 py-6 px-4 rounded-2xl text-2xl font-bold shadow-xl transition-all transform active:scale-95 flex items-center justify-center gap-2 border-b-4
+                                        ${diceRolling || modalOpen ? 'bg-gray-300 text-gray-500 border-gray-400 cursor-not-allowed' : 'bg-gradient-to-br from-orange-500 to-orange-700 text-white border-orange-900 hover:from-orange-400 hover:to-orange-600'}`}
+                                    >
+                                        <Icons.Dice5 className="w-8 h-8" /> 擲骰子
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* 右側地圖區 */}
+                        <div className="lg:col-span-2 order-1 lg:order-2">
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white/40 p-4 rounded-3xl border-4 border-orange-100 shadow-inner">
+                                {BOARD_DATA.map((square, index) => {
+                                    const playersHere = players.filter(p => p.position === index);
+                                    return (
+                                        <div 
+                                            key={square.id}
+                                            className={`relative aspect-square p-2 rounded-xl border-4 flex flex-col items-center justify-between text-center shadow-lg transition-all
+                                            ${square.color} ${square.textColor} 
+                                            ${index === 0 ? 'border-orange-600 ring-4 ring-orange-200 z-10' : 'border-white/60 hover:scale-[1.02] hover:z-10'}`}
+                                        >
+                                            <span className="absolute top-1 left-2 text-sm opacity-60 font-black">{index + 1}</span>
+                                            <div className="flex-1 flex flex-col items-center justify-center w-full mt-2">
+                                                <div className="mb-1 opacity-90 drop-shadow-sm">{square.icon ? square.icon : <Icons.MapPin className="w-6 h-6" />}</div>
+                                                <div className="font-bold text-base sm:text-lg leading-tight px-1 drop-shadow-sm">{square.name}</div>
+                                            </div>
+                                            
+                                            <div className="h-10 w-full flex justify-center items-end gap-1 mb-1">
+                                                {playersHere.map(p => (
+                                                    <div key={p.id} className={`w-8 h-8 ${p.color} text-white rounded-full flex items-center justify-center text-sm shadow-md ring-2 ring-white animate-bounce`}>
+                                                        {p.icon}
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* 彈窗 (Modal) */}
+                    {modalOpen && modalContent && (
+                        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+                            <div className="bg-white w-full max-w-2xl rounded-3xl shadow-2xl overflow-hidden animate-[zoomIn_0.3s_ease-out] border-8 border-orange-100 flex flex-col max-h-[90vh]">
+                                
+                                {/* 彈窗 Header */}
+                                <div className={`p-5 text-center font-bold text-3xl text-white relative flex justify-center items-center gap-3 shrink-0
+                                    ${modalContent.type === 'question' ? 'bg-gradient-to-r from-blue-600 to-blue-500' : 'bg-gradient-to-r from-purple-600 to-purple-500'}`}>
+                                    {modalContent.type === 'question' && <Icons.Volume2 className={`w-8 h-8 ${isSpeaking ? 'animate-pulse' : ''}`} />}
+                                    {modalContent.type === 'question' ? '📖 歷史小學堂' : modalContent.title}
+                                    {modalContent.type === 'question' && !isSpeaking && !showResult && (
+                                        <button onClick={closeModal} className="absolute right-4 top-1/2 -translate-y-1/2 p-2 bg-white/20 rounded-full hover:bg-white/40 transition"><Icons.X className="w-6 h-6"/></button>
+                                    )}
+                                </div>
+
+                                <div className="p-6 overflow-y-auto custom-scrollbar bg-amber-50">
+                                    
+                                    {/* 問題介面 */}
+                                    {modalContent.type === 'question' && !showExplanation && (
+                                        <div>
+                                            <div className="flex flex-col sm:flex-row gap-6 mb-6 items-center sm:items-start">
+                                                <div className="w-full sm:w-1/3 aspect-video sm:aspect-square rounded-xl overflow-hidden shadow-lg border-4 border-white rotate-[-2deg] bg-gray-200 shrink-0">
+                                                    <img src={modalContent.data.imageSrc} alt="" className="w-full h-full object-cover" />
+                                                </div>
+                                                <div>
+                                                    <h3 className="text-2xl font-black text-orange-900 mb-3">{modalContent.data.name}</h3>
+                                                    <p className="text-xl text-gray-800 leading-relaxed font-bold bg-white p-4 rounded-xl shadow-sm border-l-4 border-orange-400">
+                                                        {modalContent.data.question}
+                                                    </p>
+                                                </div>
+                                            </div>
+
+                                            <div className="grid grid-cols-1 gap-3">
+                                                {modalContent.data.options.map((opt, idx) => {
+                                                    const isSelected = selectedOption === idx;
+                                                    const isCorrect = opt.startsWith(modalContent.data.answer);
+                                                    let style = "p-5 rounded-2xl border-4 text-left font-bold text-xl transition-all relative overflow-hidden group ";
+                                                    
+                                                    if (showResult) {
+                                                        if (isCorrect) style += "bg-green-100 border-green-500 text-green-900 shadow-inner";
+                                                        else if (isSelected) style += "bg-red-100 border-red-500 text-red-900 opacity-80";
+                                                        else style += "opacity-40 bg-gray-100 border-gray-200 grayscale";
+                                                    } else {
+                                                        style += "bg-white border-orange-200 text-gray-700 hover:border-orange-500 hover:bg-orange-50 hover:shadow-lg active:scale-[0.98]";
+                                                    }
+
+                                                    return (
+                                                        <button key={idx} onClick={() => handleAnswer(idx)} disabled={showResult} className={style}>
+                                                            <span className="relative z-10">{opt}</span>
+                                                            {showResult && isCorrect && <span className="absolute right-4 top-1/2 -translate-y-1/2 text-3xl animate-bounce">✅</span>}
+                                                            {showResult && isSelected && !isCorrect && <span className="absolute right-4 top-1/2 -translate-y-1/2 text-3xl">❌</span>}
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+
+                                            {showResult && (
+                                                <div className="mt-8 text-center animate-[slideInUp_0.3s_ease-out]">
+                                                    <p className={`text-3xl font-black mb-6 ${selectedOption !== null && modalContent.data.options[selectedOption].startsWith(modalContent.data.answer) ? 'text-green-600' : 'text-red-500'}`}>
+                                                        {selectedOption !== null && modalContent.data.options[selectedOption].startsWith(modalContent.data.answer) ? '🎉 答對了！太棒了！' : '😅 哎呀，加油！'}
+                                                    </p>
+                                                    <button onClick={handleContinue} className="bg-orange-600 text-white px-10 py-4 rounded-full text-xl font-bold shadow-xl hover:bg-orange-700 flex items-center justify-center gap-2 mx-auto transition-transform hover:scale-105">
+                                                        看歷史小故事 <Icons.ArrowRight className="w-6 h-6" />
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+
+                                    {/* 解說介面 */}
+                                    {showExplanation && modalContent.type === 'question' && (
+                                        <div className="flex flex-col items-center text-center animate-[fadeIn_0.5s_ease-out]">
+                                            <div className="w-full max-w-md rounded-xl overflow-hidden shadow-2xl border-4 border-white mb-6 rotate-1 bg-gray-200">
+                                                <img src={modalContent.data.imageSrc} alt={modalContent.data.name} className="w-full h-auto object-cover" />
+                                            </div>
+                                            <h3 className="text-2xl font-black text-orange-900 mb-4 border-b-2 border-orange-200 pb-2">{modalContent.data.name}</h3>
+                                            <div className="bg-orange-100 p-6 rounded-2xl border-2 border-orange-200 text-xl text-orange-950 leading-loose text-left w-full shadow-inner">
+                                                {modalContent.data.explanation}
+                                            </div>
+                                            <button onClick={handleConfirm} className="mt-8 bg-gray-800 text-white px-12 py-4 rounded-full text-xl font-bold hover:bg-gray-700 shadow-xl transition-transform hover:scale-105">
+                                                知道了，下一位！
+                                            </button>
+                                        </div>
+                                    )}
+
+                                    {/* 機會/命運介面 */}
+                                    {modalContent.type === 'event' && (
+                                        <div className="text-center py-10">
+                                            <div className="text-8xl mb-6 animate-bounce drop-shadow-md">{modalContent.title.includes('機會') ? '✨' : '⚡'}</div>
+                                            <h3 className="text-3xl font-bold text-gray-800 mb-4">{modalContent.data.text}</h3>
+                                            <p className={`text-5xl font-black my-8 ${modalContent.data.points >= 0 ? 'text-green-600' : 'text-red-500'}`}>
+                                                {modalContent.data.points >= 0 ? '+' : ''}{modalContent.data.points} 分
+                                            </p>
+                                            <button onClick={handleConfirm} className="bg-orange-600 text-white px-12 py-4 rounded-full text-2xl font-bold hover:bg-orange-700 shadow-xl transition-transform hover:scale-105">
+                                                確定
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                    
+                    <footer className="mt-12 text-center text-gray-500 text-sm pb-8">
+                        <p>專為長者設計的歷史互動教材</p>
+                    </footer>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
+
